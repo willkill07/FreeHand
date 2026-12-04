@@ -38,6 +38,7 @@ freehand = "freehand.cli:main"
 [project.optional-dependencies]
 dev = ["pytest>=8", "pyflakes>=3"]
 copilot = ["microsoft-copilot-sdk==2.0.6; python_version >= '3.11'"]
+relay = ["nemo-relay==1.0.0rc5; python_version >= '3.11'"]
 
 [tool.setuptools.dynamic]
 version = { attr = "freehand.__version__" }

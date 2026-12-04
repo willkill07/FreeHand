@@ -104,17 +104,21 @@ dev = [
     { name = "pyflakes" },
     { name = "pytest" },
 ]
+relay = [
+    { name = "nemo-relay", marker = "python_full_version >= '3.11'" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=1.13,<2" },
     { name = "microsoft-copilot-sdk", marker = "python_full_version >= '3.11' and extra == 'copilot'", specifier = "==2.0.6" },
+    { name = "nemo-relay", marker = "python_full_version >= '3.11' and extra == 'relay'", specifier = "==1.0.0rc5" },
     { name = "prompt-toolkit", specifier = ">=3.0.43" },
     { name = "pyflakes", marker = "extra == 'dev'", specifier = ">=3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "rich", specifier = ">=13.7" },
 ]
-provides-extras = ["dev", "copilot"]
+provides-extras = ["dev", "copilot", "relay"]
 
 [[package]]
 name = "h11"
@@ -368,6 +372,21 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/30/68/bfebdc16e6866ab4dcfb3ef896e0586fdc170ca66e5a2b4e503c14ff4686/microsoft_copilot_sdk-2.0.6-py3-none-any.whl", hash = "sha256:ca9b6fcdd34a65c03f5ba4d50b8375607243e4822f89fa781c726ca40992483f", size = 1332139, upload-time = "2026-12-02T13:03:18.772Z" },
+]
+
+[[package]]
+name = "nemo-relay"
+version = "1.0.0rc5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e2/82/d4d72e6481e489dddffd4a83848a468837a61630d67f4fad5d2f81454d10/nemo_relay-1.0.0rc5.tar.gz", hash = "sha256:173999f88b477a403229e0fe55dd0cc579d3f5b60a51c173a5d22b8a5e68ddd3", size = 2560205, upload-time = "2026-12-04T02:47:22.267Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f3/78/d62d510b8adc444cd4d525c4100cc3020f710e387790352d24d4156b973b/nemo_relay-1.0.0rc5-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:1f70a1d88a9012e72c8b60a51e05b338515b6cd550d124c155d381a1fe5d00ab", size = 13608814, upload-time = "2026-12-04T02:46:47.358Z" },
+    { url = "https://files.pythonhosted.org/packages/03/ba/09868cb1b29e2065e670b4160b890000a771737c104c010015c2efe91691/nemo_relay-1.0.0rc5-cp311-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:60a25a52fb5129e23e29ed1ff476db32d197ba09241ccc13cfcdaca3d83900b8", size = 12023367, upload-time = "2026-12-04T02:46:49.478Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/eb/47b57ef5d19ec0e502e410cd17d38a612bb5e424072d8cb7b3d415ca42b9/nemo_relay-1.0.0rc5-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:66e923e7539b4b5da9093e3044fd2ee052745c9d5429b058a1ca3577b5642ddb", size = 12832766, upload-time = "2026-12-04T02:46:51.47Z" },
+    { url = "https://files.pythonhosted.org/packages/18/4f/29c978c6e20403fbbc943792a9ca603b2d5a3b605ba2fc5913b29b2d6777/nemo_relay-1.0.0rc5-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:2c5bbf2f4eace5458aefa4c9fda3a142d86c76532927b601f947ec06d0c9a58d", size = 14961368, upload-time = "2026-12-04T02:46:53.405Z" },
+    { url = "https://files.pythonhosted.org/packages/23/e8/5d18aba985ec659eb5125d6ff6c59b6d9cf19c772b67963bc459aea138c1/nemo_relay-1.0.0rc5-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:e9453d924996981bed14587938b70b810e042040afda1a853bc159222804ef82", size = 15561973, upload-time = "2026-12-04T02:46:55.638Z" },
+    { url = "https://files.pythonhosted.org/packages/38/e4/80ebe68e80471ce201bac6b04f8a5f396afcbed361c9e427fd12f79354c2/nemo_relay-1.0.0rc5-cp311-abi3-win_amd64.whl", hash = "sha256:59402417555fbc282e4e3b31ba66361c3385dac15a9a7cbd57d5baaec6c06d56", size = 12605919, upload-time = "2026-12-04T02:46:57.905Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/3a/db96ed519572a69bc1045604d954c51d900dc61b7f1e9cc811b6ced8f244/nemo_relay-1.0.0rc5-cp311-abi3-win_arm64.whl", hash = "sha256:1601ffb67351a4b21ae3b423b04c980dba6b8f593efcec36b46e35739552fa08", size = 12056403, upload-time = "2026-12-04T02:47:00.42Z" },
 ]
 
 [[package]]

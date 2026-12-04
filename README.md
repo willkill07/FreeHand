@@ -84,6 +84,8 @@ freehand web              # the same sessions in a browser window
 Every command, key, slash command and setting is in [docs/usage.md](docs/usage.md) and
 [docs/config.md](docs/config.md).
 
+This branch also includes an optional [NeMo Relay 1.0.0rc5 proof of concept](docs/nemo-relay.md).
+
 ### Desktop app (beta)
 
 <p align="center">

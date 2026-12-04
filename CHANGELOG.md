@@ -6,6 +6,9 @@ All notable changes to Freehand are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Opt-in native NeMo Relay 1.0.0rc5 proof of concept for application sessions (Python 3.11+).
+
 ## [0.1.2] - 2026-12-04
 
 ### Added

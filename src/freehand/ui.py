@@ -43,6 +43,7 @@ from freehand import (__version__, brand, cli, connections, export, hooks, input
                       usercommands)
 from freehand.runtime import auth, providers
 from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
+from freehand.integrations import create_agent
 from freehand.snapshots import SnapshotError, Snapshots
 from freehand.terminal_theme import TerminalTheme
 
@@ -1250,7 +1251,7 @@ class Interactive:
 
     def open(self, session_dir: Path) -> None:
         self.dir = session_dir
-        self.agent = Agent(session_dir)
+        self.agent = create_agent(session_dir)
         self.agent.log_to_stderr = False
         self.agent.login_hint = "/login"           # a failed sign-in is fixed from here, without leaving
         self.agent.observer = self.observe
@@ -3063,7 +3064,7 @@ def run_headless(session_dir: Path, *, console: Console, json_out: Any = None, m
                  overrides: dict[str, Any] | None = None) -> tuple[int, str]:
     """Run a session without the interface. A new one works on its task.md; with *message* an earlier one gets that
     as its next message (*overrides*: the model and effort for this run) and ends when the model replies."""
-    agent = Agent(session_dir)
+    agent = create_agent(session_dir)
     agent.log_to_stderr = False
     workdir = Path(agent.cfg.get("workdir") or Path.cwd())
     hooks.attach(agent, session_dir, workdir)
