@@ -334,6 +334,10 @@ class Responses:
             # 0 of 4 calls hit it on a 8K-token prefix; with it, 98% of the prefix was cached (2026-10-11).
             headers["session_id"] = str(uuid.UUID(agent.meta["session_id"]))
         url = str(cfg["api_base"]).rstrip("/") + "/responses"
+        return agent.execute_model(body, lambda request, extra: self._send_body(
+            agent, url, {**headers, **extra}, request))
+
+    def _send_body(self, agent: Any, url: str, headers: dict[str, str], body: dict[str, Any]) -> dict[str, Any]:
         agent.sending(body, "input")
         if self.steerable(agent):
             ws = _wsclient()
@@ -949,17 +953,22 @@ class Chat:
             headers["x-session-id"] = str(uuid.UUID(agent.meta["session_id"]))
         url = str(agent.cfg["api_base"]).rstrip("/") + "/chat/completions"
         body = self.body(agent)
-        agent.sending(body, "messages")
+
+        def invoke(request: dict[str, Any], extra: dict[str, str]) -> dict[str, Any]:
+            return self._send_body(agent, url, {**headers, **extra}, request)
+
         try:
-            out = _post(agent, url, headers, body, lambda resp: self.read_stream(resp, agent))
+            return agent.execute_model(body, invoke)
         except HTTPStatusError as exc:
             if exc.status == 400 and "stream_options" in exc.body and body.get("stream_options"):
                 agent._no_stream_options = True
-                body = self.body(agent)
-                agent.sending(body, "messages")
-                out = _post(agent, url, headers, body, lambda resp: self.read_stream(resp, agent))
+                return agent.execute_model(self.body(agent), invoke)
             else:
                 raise
+
+    def _send_body(self, agent: Any, url: str, headers: dict[str, str], body: dict[str, Any]) -> dict[str, Any]:
+        agent.sending(body, "messages")
+        out = _post(agent, url, headers, body, lambda resp: self.read_stream(resp, agent))
         if isinstance(out, dict) and "output" in out and "usage" in out:   # assembled by read_stream
             return out
         # A service that ignored "stream" answers with one JSON response, which must be a finished one.
@@ -1386,20 +1395,27 @@ class Anthropic:
         return params
 
     def send(self, agent: Any, token: str | None, kind: str) -> dict[str, Any]:
+        if not token:
+            raise HTTPStatusError(401, json.dumps({"error": {"type": "authentication_error", "message":
+                                                             f"set {agent.cfg.get('api_key_env') or self.api_key_env}"}}))
+        return agent.execute_model(self.params(agent), lambda request, extra: self._send_body(
+            agent, token, request, extra))
+
+    def _send_body(self, agent: Any, token: str, params: dict[str, Any],
+                   extra_headers: dict[str, str]) -> dict[str, Any]:
         try:
             import anthropic
         except ImportError:
             raise HTTPStatusError(400, json.dumps({"error": {"message": "the Anthropic provider needs the anthropic "
                                                              "package: pip install anthropic"}})) from None
-        if not token:
-            raise HTTPStatusError(401, json.dumps({"error": {"type": "authentication_error", "message":
-                                                             f"set {agent.cfg.get('api_key_env') or self.api_key_env}"}}))
+
         client = anthropic_client(token, str(agent.cfg.get("api_base") or self.api_base),
                                   timeout=response_timeout(agent))
-        params = self.params(agent)
         points = self.cache_points(agent.request_ends, params["messages"])
         agent.sending(params, "messages", points)  # the SDK's own serialization may differ from json.dumps(params)
         wire = {**params, "messages": mark_cache_points(params["messages"], points)} if points else params
+        if extra_headers:
+            wire = {**wire, "extra_headers": extra_headers}
         try:
             with _SocketTracker(agent) as tracker:
                 _hook_httpx_sockets(client, tracker)
@@ -1495,20 +1511,25 @@ class Copilot(Chat):
             self.bridge.close()
 
     def send(self, agent: Any, token: str | None, kind: str) -> dict[str, Any]:
-        try:
-            from . import copilot
-        except ImportError:
-            import copilot
         cfg = agent.cfg
         if (cfg.get("gateway") or (cfg.get("api_base") or self.api_base).rstrip("/") != self.api_base
                 or cfg.get("auth") not in (None, "auto") or cfg.get("request_extra")
                 or cfg.get("max_output_tokens")):
             raise HTTPStatusError(400, "Copilot uses the official SDK sign-in; custom endpoints, authentication "
                                   "modes, request_extra and max_output_tokens are not supported.")
-        if self.bridge is None:
-            self.bridge = copilot.Bridge()
         body = {"model": cfg["model"], "prompt": agent.prompt, "items": agent.items, "tools": agent.tools,
                 "effort": cfg.get("reasoning_effort")}
+        return agent.execute_model(body, lambda request, extra: self._send_body(agent, request, extra))
+
+    def _send_body(self, agent: Any, body: dict[str, Any], extra_headers: dict[str, str]) -> dict[str, Any]:
+        try:
+            from . import copilot
+        except ImportError:
+            import copilot
+        if extra_headers:
+            raise ValueError("The Copilot SDK does not support additional inference headers")
+        if self.bridge is None:
+            self.bridge = copilot.Bridge()
         agent.sending(body, "items")
         agent._last_transport = "copilot-sdk"
         agent._resp = self.bridge

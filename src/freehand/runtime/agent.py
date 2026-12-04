@@ -1332,6 +1332,15 @@ class Agent:
             retries += 1
         raise self._gave_up(last)
 
+    def execute_model(self, body: dict[str, Any],
+                      send: Callable[[dict[str, Any], dict[str, str]], dict[str, Any]]) -> dict[str, Any]:
+        """Execute a prepared provider request; application adapters may wrap the real invocation.
+
+        The callback accepts the request body and additional headers, and returns Freehand's normalized response.
+        Provider-owned authentication stays inside the callback rather than entering instrumentation payloads.
+        """
+        return send(body, {})
+
     def sending(self, body: dict[str, Any], key: str, cache_points: list[int] | None = None) -> None:
         """Called by the provider with the request exactly as it is about to go out; `key` names its item list, and
         `cache_points` the items sent with a prompt-cache breakpoint on their last block (Claude)."""

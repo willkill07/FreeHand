@@ -33,33 +33,47 @@ include the optional wheel; use a service running from this checkout for the POC
 Without `FREEHAND_RELAY=1`, Freehand creates its original Agent and does not import NeMo Relay. Requesting Relay
 without the optional package or on an unsupported Python version produces an explicit error.
 
-## What it records
+## What it emits
 
 - One agent scope for each invocation (a user submission can include several model calls and bash commands).
-- Paired model lifecycle events around provider attempts, with the provider request body and assembled response.
+- Managed model execution around provider attempts, with the provider request body and assembled response.
 - Managed bash execution events, including arguments, returned output, and a synthetic correlation identifier.
 - Scope and call completion on success, model errors, and cancellation.
 
-Canonical ATOF JSON lines append to `relay.atof.jsonl` beside Freehand's existing call-trace files:
+Events go to the caller's configured Relay subscribers and exporters. The integration does not install subscribers,
+write an additional trace file, or flush subscribers at the end of each turn. Subscriber setup, output destinations,
+and shutdown flushing belong to the embedding application. The tests explicitly attach their own subscribers.
+Provider-owned authentication headers stay inside the transport callback and are not passed to Relay.
 
-- Normal sessions: `$FREEHAND_HOME/trace/<session-id>/relay.atof.jsonl` (`FREEHAND_HOME` defaults to `~/.freehand`).
-- A custom session root: the hidden sibling `.<session-name>.trace/relay.atof.jsonl`.
+## Managed model execution
 
-The trace stays outside the editable transcript. Each invocation's subscriber filters its own event hierarchy,
-flushes before returning, and deregisters. Concurrent sessions do not share trace output. The file is created with
-owner-only permissions. Model request/response content and command output are recorded, as with Freehand's existing
-call trace; authentication headers and raw provider error bodies are not added to the Relay trace.
+The prepared provider request and its actual send callback pass through `nemo_relay.llm.execute`. Registered Relay
+request intercepts can rewrite the body and add headers. Execution intercepts can call `next_call(request)`, replace
+its response, or return a cached response without contacting the provider. Conditional-execution guardrails can block
+the call before transport execution. The integration installs no model policy of its own.
+
+Interceptors receive each provider's prepared request body. Responses returned by `next_call` use **Freehand's
+normalized response format**, not the provider's raw wire response: `output` is provider-native, `usage` uses the
+Responses token shape, and `status` is `completed` or `incomplete`. A short-circuiting interceptor must return that
+same format so Freehand can digest the reply and update its transcript and accounting.
+
+The managed boundary supports Responses, Chat Completions, Anthropic Messages, and Copilot's SDK callback. HTTP
+providers merge interceptor-added headers into their transport headers. Copilot has no inference-header interface
+and explicitly rejects additional headers. Provider-specific request/response codecs are not configured in this POC.
 
 ## POC boundaries
 
-The integration subclasses Agent in the application layer. The runtime files copied into task containers are
-unchanged and do not import Relay. This POC therefore does not instrument Harbor/container benchmark runs. It does
-not change the system prompt, model tool definitions, model-managed context, or provider transport selection.
+The integration subclasses Agent in the application layer. The standalone runtime exposes a dependency-free
+`Agent.execute_model` callback boundary whose default implementation calls the provider directly. The runtime files
+copied into task containers still do not import Relay. This POC therefore does not instrument Harbor/container
+benchmark runs. It does not change the system prompt, model tool definitions, model-managed context, or default
+provider transport selection.
 
-Bash uses Relay's managed tool API, so registered tool middleware can participate. No new middleware is installed by
-the POC. Model calls use explicit start/end lifecycle APIs at Freehand's provider trace boundary; **model request and
-execution intercepts are not supported yet**. Streaming is assembled by Freehand before the model end event, rather
-than represented as Relay streaming events. Providers can implement transport fallbacks inside one recorded attempt.
+Bash and model calls use Relay's managed execution APIs, so registered middleware can participate. Streaming is
+assembled by Freehand before the managed callback returns, rather than represented as Relay streaming events; use
+the unary LLM execution-intercept API with this integration. Existing transport streaming still reaches Freehand's
+UI as it arrives. Freehand owns retries, cancellation, and WebSocket-to-HTTP fallbacks. Chat Completions' fallback for
+unsupported `stream_options` re-enters managed execution with the revised request, producing a separate span.
 Freehand catches some tool failures and returns them as text, so a completed tool span does not by itself establish
 that the shell command succeeded. Consult its output/exit status.
 
@@ -71,15 +85,19 @@ before claiming benchmark equivalence or any cost savings.
 ## Local validation (December 4, 2026)
 
 - Published `nemo-relay==1.0.0rc5` wheel on macOS ARM64 with Python 3.13.
-- `uv run --extra relay pytest -q tests/test_nemo_relay.py`: 14 passed. Covers optional loading, Responses JSON/SSE,
+- `uv run --extra relay pytest -q tests/test_nemo_relay.py`: 24 passed. Covers optional loading, Responses JSON/SSE,
   Chat Completions, Anthropic, model failure, cancellation, real SIGINT during bash, concurrent sessions, resumed
-  invocations, actual tool-request middleware execution, and the headless application entry point.
-- Focused existing tests (`test_packaging.py`, `test_runtime.py`, `test_wrap.py`, `test_interactive.py`,
-  `test_provider_http.py`): 89 passed, 1 skipped.
+  invocations, actual tool-request middleware execution, and the headless application entry point. Also covers LLM
+  request and execution intercepts that change actual wire requests and returned replies, cached responses that skip
+  the network, blocking guardrails, Chat fallback, the Copilot SDK callback, and active model-stream cancellation.
+  A dedicated check verifies that the integration does not register, deregister, or flush subscribers.
+- Managed-execution regression checks (`test_nemo_relay.py`, `test_runtime.py`, `test_providers.py`,
+  `test_provider_http.py`, `test_provider_conformance.py`, `test_transport.py`, `test_retry.py`, `test_compaction.py`,
+  `test_copilot.py`): 347 passed, 1 skipped, including the 24 focused integration tests above.
 - `uv run --extra relay pyflakes src tests`, `uv lock --check`, and `git diff --check`: passed.
-- The full suite was stopped after three Anthropic model-discovery subprocess timeouts (813 passed, 3 skipped at
-  interruption). An untouched archive of upstream commit `024c3fa` also reproduced an Anthropic model-discovery
-  subprocess timeout with the same environment. The full suite is therefore not validated as passing. A subsequent
-  core run excluding model discovery was stopped after 136 passing tests; it was not a complete core-suite run.
+- The full suite was not rerun for the managed-execution update. During initial POC validation it was stopped after
+  three Anthropic model-discovery subprocess timeouts (813 passed, 3 skipped at interruption). An untouched archive
+  of upstream commit `024c3fa` also reproduced an Anthropic model-discovery subprocess timeout with the same
+  environment. The full suite is therefore not validated as passing.
 
 All integration validation used scripted local model servers; no live model calls or performance benchmarks were run.

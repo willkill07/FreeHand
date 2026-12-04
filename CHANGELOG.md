@@ -8,6 +8,9 @@ All notable changes to Freehand are recorded here. The format follows
 
 ### Added
 - Opt-in native NeMo Relay 1.0.0rc5 proof of concept for application sessions (Python 3.11+).
+- Relay model execution runs through the managed LLM pipeline, supporting request rewrites, execution intercepts,
+  and conditional-execution guardrails around the actual provider callback.
+- Relay subscriber setup, output destinations, and flushing are owned by the caller rather than each agent turn.
 
 ### Fixed
 - WebSocket HTTP proxy tunnels bracket IPv6 destination addresses correctly in CONNECT requests.
