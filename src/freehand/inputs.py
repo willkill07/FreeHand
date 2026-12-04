@@ -88,11 +88,11 @@ class FileIndex:
 
     def _scan(self) -> list[str]:
         try:
-            # quotePath off: a name in Chinese came back as "\344\270\255…" and could be neither found nor used
-            out = subprocess.run([*GIT, "-c", "core.quotePath=false", "ls-files", "-co", "--exclude-standard"],
+            # NUL delimiters preserve names that Git otherwise quotes, including tabs, quotes and backslashes.
+            out = subprocess.run([*GIT, "ls-files", "-z", "-co", "--exclude-standard"],
                                  cwd=self.root, capture_output=True, text=True, timeout=5)
             if out.returncode == 0:
-                return [f for f in out.stdout.splitlines() if not GENERATED.search(f)][:MAX_FILES]
+                return [f for f in out.stdout.split("\0") if f and not GENERATED.search(f)][:MAX_FILES]
         except (OSError, subprocess.SubprocessError):
             pass
         found: list[str] = []

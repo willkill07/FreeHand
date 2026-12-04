@@ -57,7 +57,8 @@ def _connect(host: str, port: int, scheme: str, timeout: float,
         raw = ssl.create_default_context().wrap_socket(raw, server_hostname=phost)
         if on_socket is not None:
             on_socket(raw)
-    req = [f"CONNECT {host}:{port} HTTP/1.1", f"Host: {host}:{port}"]
+    authority = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+    req = [f"CONNECT {authority} HTTP/1.1", f"Host: {authority}"]
     if p.username is not None:
         creds = f"{urllib.parse.unquote(p.username)}:{urllib.parse.unquote(p.password or '')}".encode("utf-8")
         req.append("Proxy-Authorization: Basic " + base64.b64encode(creds).decode("ascii"))

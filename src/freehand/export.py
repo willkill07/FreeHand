@@ -184,9 +184,15 @@ def store_image(d: Path, data: bytes) -> Path:
     folder = d / "images"
     folder.mkdir(parents=True, exist_ok=True)
     ext = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}.get(image_mime(data), ".bin")
-    path = folder / f"{len(list(folder.iterdir())) + 1:04d}{ext}"
-    path.write_bytes(data)
-    return path
+    number = max((int(p.stem) for p in folder.iterdir() if p.stem.isdecimal()), default=0) + 1
+    while True:
+        path = folder / f"{number:04d}{ext}"
+        try:
+            with path.open("xb") as stream:
+                stream.write(data)
+            return path
+        except FileExistsError:                         # another writer may have chosen this number meanwhile
+            number += 1
 
 
 # ---- HTML -------------------------------------------------------------------------------------------------------- #

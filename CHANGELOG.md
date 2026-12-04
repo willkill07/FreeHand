@@ -9,6 +9,20 @@ All notable changes to Freehand are recorded here. The format follows
 ### Added
 - Opt-in native NeMo Relay 1.0.0rc5 proof of concept for application sessions (Python 3.11+).
 
+### Fixed
+- WebSocket HTTP proxy tunnels bracket IPv6 destination addresses correctly in CONNECT requests.
+- MCP ignores non-object JSON diagnostics on standard output while continuing to read valid protocol replies.
+- MCP tool discovery reports cyclic or incomplete pagination instead of returning duplicate or truncated tool lists.
+- Persistent MCP servers use the short socket path when a Unicode home directory exceeds the Unix byte limit.
+- Markdown exports close interrupted command blocks so later messages and usage totals remain readable.
+- Malformed session or runtime metadata no longer prevents other saved conversations from being listed.
+- Integrated terminals release both PTY descriptors if terminal setup fails before the shell starts.
+- MCP reports a transport error when a server closes standard output while its process remains alive.
+- Browser pull request links preserve branch names containing URL-special characters such as `#` and `%`.
+- Saving a session image preserves existing attachments when earlier image files have been removed.
+- Git file completion preserves filenames containing quotes, backslashes, tabs, and newlines.
+- MCP HTTP calls return completed results and errors without waiting for an event stream to close.
+
 ## [0.1.2] - 2026-12-04
 
 ### Added

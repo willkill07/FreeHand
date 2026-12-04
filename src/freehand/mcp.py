@@ -90,7 +90,11 @@ class Stdio:
             if not line:
                 continue
             try:
-                self.inbox.put(json.loads(line))
+                message = json.loads(line)
+                if isinstance(message, dict):
+                    self.inbox.put(message)
+                else:
+                    self.errors.append(line)
             except ValueError:                       # a server that prints something else on stdout: not a message
                 self.errors.append(line)
         self.inbox.put(None)
@@ -118,7 +122,10 @@ class Stdio:
         except queue.Empty:
             raise McpError(f"no answer from the server in {timeout:g} seconds" + self.said()) from None
         if message is None:
-            self.proc.wait(5)
+            try:
+                self.proc.wait(min(timeout, 0.1))
+            except subprocess.TimeoutExpired:
+                raise McpError("the server closed its output before replying" + self.said()) from None
             raise McpError(f"the server stopped (exit status {self.proc.returncode})" + self.said())
         return message
 
@@ -156,6 +163,7 @@ class Http:
                 kind = (resp.headers.get("Content-Type") or "").split(";")[0].strip()
                 if kind == "text/event-stream":
                     data: list[str] = []
+                    wanted = message.get("id") if "method" in message else None
                     for raw in resp:
                         line = raw.decode("utf-8", "replace").rstrip("\r\n")
                         if line.startswith("data:"):
@@ -163,6 +171,9 @@ class Http:
                         elif not line and data:
                             self._take("\n".join(data))
                             data = []
+                            if wanted is not None and any(m.get("id") == wanted and "method" not in m
+                                                         and ("result" in m or "error" in m) for m in self.inbox):
+                                break
                     if data:
                         self._take("\n".join(data))
                 else:
@@ -238,12 +249,18 @@ class Client:
     def tools(self) -> list[dict[str, Any]]:
         found: list[dict[str, Any]] = []
         cursor = None
+        cursors: set[str] = set()
         for _ in range(50):                          # pages; no real server has this many
             page = self.request("tools/list", {"cursor": cursor} if cursor else None)
             found += [t for t in page.get("tools") or [] if isinstance(t, dict) and t.get("name")]
             cursor = page.get("nextCursor")
             if not cursor:
                 break
+            if not isinstance(cursor, str) or cursor in cursors:
+                raise McpError("the server returned an invalid or repeated tools/list cursor")
+            cursors.add(cursor)
+        else:
+            raise McpError("the server's tool list exceeded 50 pages; the list is incomplete")
         return found
 
     def call(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -261,7 +278,7 @@ def _socket_path(name: str, spec: dict[str, Any]) -> Path:
     # Unix socket paths are limited (~104 bytes on macOS), so keep the basename short.
     short = re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:20]
     path = root / f"{short}-{sig}.sock"
-    if len(str(path)) > 96:
+    if len(os.fsencode(path)) > 96:
         path = Path(tempfile.gettempdir()) / f"fh-mcp-{os.getuid() if hasattr(os, 'getuid') else 0}-{sig}.sock"
     return path
 
